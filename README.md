@@ -1,58 +1,68 @@
-# 여긴어때: 당신의 AI 여행 플래너
+# 여긴어때 (yeogin-eottae) — AI 맞춤형 여행 플래너
 
-## 🚀 프로젝트 개요
-
-'여긴어때'는 최신 AI 기술을 활용하여 사용자에게 개인화된 여행 경험을 제공하는 지능형 여행 추천 및 계획 서비스입니다. 복잡하고 시간 소모적인 여행 계획 과정을 단순화하고, 사용자 개개인의 취향과 요구에 맞는 최적의 여행지를 추천하는 것을 목표로 합니다.
-
-이를 위해 저희는 대규모 언어 모델(LLM)의 성능을 극대화하는 두 가지 핵심 기술, **RAG(Retrieval-Augmented Generation)**와 **파인튜닝(Fine-tuning)**을 함께 적용하여 프로젝트를 진행하고 있습니다.
+사용자의 여행 취향 설문을 기반으로 **RAG(ChromaDB) + Google Gemini 2.5 Flash**를 활용해 개인화된 여행지와 일자별 코스를 추천하고, **Google Places / Mapbox** 기반 지도·장소·숙소 정보와 저장함(북마크/위시리스트)·여행 이력 관리 기능을 제공하는 풀스택 AI 여행 플래너입니다.
 
 ---
 
-## 🛠 적용 기술: RAG와 파인튜닝
+## 브랜치 구조
 
-'여긴어때'는 일반적인 LLM이 가진 한계를 극복하고 여행 도메인에 특화된 전문적인 답변을 생성하기 위해 RAG와 파인튜닝을 결합한 하이브리드 접근 방식을 채택했습니다.
+이 레포지토리는 프론트엔드·백엔드·배포용 코드가 브랜치별로 관리됩니다.
 
-### 1. RAG (Retrieval-Augmented Generation)
+| 브랜치 | 역할 | 주요 기술 스택 |
+| :--- | :--- | :--- |
+| **`main`** | 프로젝트 종합 안내 (`README.md`) | — |
+| **`server-sync`** *(최신 백엔드)* | FastAPI API 서버, RAG/ChromaDB, Gemini 2.5 Flash, Places/Mapbox 연동, Docker Compose | Python 3.11, FastAPI, SQLAlchemy, MySQL 8.0 / SQLite, ChromaDB, `google-generativeai` |
+| **`FE--distribution`** *(최신 프론트엔드)* | React SPA, 설문 플로우, Mapbox 지도·일정 시각화, Nginx 컨테이너 | React 18, TypeScript, Vite, React Router v7, Zustand, TailwindCSS, Mapbox GL JS, Nginx |
+| `Server` / `FE` / `deploy-front` | 개발·이전 배포 이력 브랜치 | — |
 
+```bash
+# 최신 백엔드 코드 확인
+git checkout server-sync
 
-
-**RAG**는 LLM이 최신 정보를 기반으로 답변을 생성하도록 돕는 기술입니다. 사용자의 질문이 들어오면, LLM이 자체적으로 기억하는 정보에만 의존하는 것이 아니라, 먼저 외부 데이터베이스(DB)에서 가장 관련성 높은 최신 정보를 검색합니다. 그리고 검색된 정보를 바탕으로 답변을 생성하여, 정보의 정확성과 신뢰도를 획기적으로 향상시킵니다.
-
-- **여긴어때에서의 역할**:
-    - **최신 정보 제공**: 실시간으로 변하는 항공권 가격, 호텔 공실 현황, 새로운 관광 명소 등의 최신 정보를 여행 추천에 반영합니다.
-    - **환각(Hallucination) 방지**: LLM이 잘못되거나 존재하지 않는 정보를 생성하는 것을 방지하고, 실제 데이터를 기반으로 한 사실적인 답변을 제공합니다.
-    - **정보 출처 제공**: 사용자가 답변의 근거가 된 정보를 직접 확인할 수 있도록 하여 신뢰도를 높입니다.
-
-### 2. 파인튜닝 (Fine-tuning)
-
-**파인튜닝**은 이미 학습된 범용 LLM을 특정 도메인(여기서는 '여행')의 데이터로 추가 학습시켜, 해당 분야에 대한 이해도와 전문성을 높이는 과정입니다. 이를 통해 모델이 특정 작업이나 스타일에 더 적합한 결과물을 생성하도록 만듭니다.
-
-- **여긴어때에서의 역할**:
-    - **여행 전문성 강화**: 여행 관련 전문 용어, 특정 지역의 문화적 맥락, 여행 계획 노하우 등을 모델이 깊이 있게 이해하도록 합니다.
-    - **사용자 맞춤형 대화**: 딱딱한 정보 제공을 넘어, 실제 여행 전문가와 대화하는 듯한 자연스럽고 친근한 말투와 스타일로 답변을 생성합니다.
-    - **의도 파악 능력 향상**: "가성비 좋은 효도 여행"과 같이 복잡하고 미묘한 사용자의 요구사항을 정확히 파악하고 그에 맞는 답변을 제공하는 능력을 향상시킵니다.
+# 최신 프론트엔드 코드 확인
+git checkout FE--distribution
+```
 
 ---
 
-## 🤝 시너지: RAG + 파인튜닝
+## 주요 기능
 
-
-
-'여긴어때' 프로젝트에서 RAG와 파인튜닝은 서로의 단점을 보완하며 강력한 시너지를 창출합니다.
-
-- **파인튜닝**이 '여긴어때'를 **"친절하고 박식한 여행 전문가"**로 만든다면,
-- **RAG**는 그 전문가에게 **"최신 정보가 담긴 스마트 패드"**를 쥐어주는 것과 같습니다.
-
-이를 통해 '여긴어때'는 사용자의 질문 의도를 깊이 이해하고(`파인튜닝`), 최신의 정확한 정보를 바탕으로(`RAG`), 개인의 상황과 취향에 완벽하게 부합하는 맞춤형 여행 계획을 제공할 수 있습니다.
+- **다단계 여행 취향 설문**: 여행 시기, 기간, 예산, 선호 분위기·활동·동행자 등 조건 입력
+- **RAG 기반 AI 일정 추천**: 과거 추천·평가 데이터(ChromaDB)를 검색해 프롬프트에 반영하고, `models/gemini-2.5-flash`로 도시 및 일자별 여행 일정 생성 (`fast` / `balanced` / `max` 프로파일 지원)
+- **장소·지도·외부 예약 연동**: Google Places API 및 Mapbox Geocoding으로 좌표·장소 메타데이터 보강, Mapbox GL JS 기반 일자별 경로 시각화 및 외부 숙소/항공권 검색 링크 제공
+- **계정 및 개인화 기능**: 쿠키 세션 기반 회원가입/로그인, 프로필/아바타 관리, 추천 이력 상세 조회·평가, 북마크/위시리스트, 국가별 긴급 연락처 조회
+- **파인튜닝 데이터셋 파이프라인**: 합성 데이터 및 Gemini 파인튜닝용 JSONL 생성 스크립트 포함(`app/scripts/`)
 
 ---
 
-## 💻 프로젝트 진행 상황
+## 실행 방법
 
-- **현재 단계**: RAG 시스템 구축 및 여행 데이터베이스 연동 / 파인튜닝을 위한 데이터셋 구축 및 모델 학습 진행 중
-- **향후 계획**:
-    1. RAG 및 파인튜닝 모델 성능 고도화
-    2. 사용자 인터페이스 개발 및 통합
-    3. 베타 테스트 및 피드백 반영
+### 1. 백엔드 (`server-sync` 브랜치)
+```bash
+git checkout server-sync
+cp .env.example .env
+# .env에 SESSION_SECRET(32자 이상), DB_*, MYSQL_ROOT_PASSWORD,
+# GOOGLE_API_KEY, GOOGLE_PLACES_API_KEY, MAPBOX_TOKEN, FRONT_ORIGINS 입력
 
-프로젝트에 대한 질문이나 제안 사항이 있다면 언제든지 이슈를 등록해주세요.
+docker compose up --build -d
+```
+- 로컬 Python 실행 시: `pip install -r requirements.txt` 후 `uvicorn app.main:api --host 0.0.0.0 --port 8000`
+- 운영 환경(`APP_ENV=prod`)에서는 Swagger(`/docs`, `/openapi.json`)가 비활성화됩니다.
+
+### 2. 프론트엔드 (`FE--distribution` 브랜치)
+```bash
+git checkout FE--distribution
+cp .env.example .env
+# .env에 VITE_MAPBOX_TOKEN, VITE_BACKEND_ADDRESS 설정
+
+npm ci
+npm run dev
+```
+- Docker 빌드 시 `nginx.conf`의 `/api/` 업스트림(`http://api:8000`)을 백엔드 컨테이너/서비스 주소에 맞게 연결합니다.
+
+---
+
+## 보안 참고 사항
+- `SESSION_SECRET`은 기본 폴백 없이 32자 이상의 무작위 문자열을 필수로 요구하며, 운영 배포 시 HTTPS 종단과 `SESSION_HTTPS_ONLY=true` 설정을 권장합니다.
+- 비밀번호는 `bcrypt`로 해시 저장되며(최소 8자, 최대 72바이트), 모든 변경 요청에는 CSRF 토큰 검증이 적용됩니다.
+- `.env`, SQLite DB(`*.db`), 세션 쿠키 파일(`c.txt`), 가상환경(`.venv/`), 업로드 파일(`static/uploads/`)은 `.gitignore` 및 `.dockerignore`로 제외됩니다.
