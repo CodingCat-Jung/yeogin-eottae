@@ -4,6 +4,20 @@
 
 ---
 
+## 시스템 아키텍처
+
+```mermaid
+flowchart LR
+    User["Browser"] --> FE["React SPA + Nginx\n(FE--distribution)"]
+    FE -->|"/api/* (Cookie Session + CSRF)"| BE["FastAPI API Server\n(server-sync)"]
+    BE --> DB[("MySQL 8.0 / SQLite")]
+    BE --> Chroma[("ChromaDB\nRAG Vector Store")]
+    BE --> Gemini["Google Gemini 2.5 Flash"]
+    BE --> Places["Google Places / Mapbox API"]
+```
+
+---
+
 ## 브랜치 구조
 
 이 레포지토리는 프론트엔드·백엔드·배포용 코드가 브랜치별로 관리됩니다.
@@ -35,34 +49,50 @@ git checkout FE--distribution
 
 ---
 
-## 실행 방법
+## 주요 환경변수
 
-### 1. 백엔드 (`server-sync` 브랜치)
-```bash
-git checkout server-sync
-cp .env.example .env
-# .env에 SESSION_SECRET(32자 이상), DB_*, MYSQL_ROOT_PASSWORD,
-# GOOGLE_API_KEY, GOOGLE_PLACES_API_KEY, MAPBOX_TOKEN, FRONT_ORIGINS 입력
+### 백엔드 (`server-sync` 브랜치 `.env.example`)
+| 변수명 | 설명 | 비고 |
+| :--- | :--- | :--- |
+| `SESSION_SECRET` | Starlette 세션 쿠키 서명 키 | **필수** (32자 이상 무작위 문자열) |
+| `APP_ENV` | 실행 환경 (`dev` / `prod`) | `prod` 시 `/docs`·`debug_prompt` 비활성화 |
+| `SESSION_HTTPS_ONLY` / `SESSION_SAMESITE` | 세션·CSRF 쿠키 보안 속성 | 운영 HTTPS 환경에서 `true` / `lax` 권장 |
+| `FRONT_ORIGINS` | CORS 허용 오리진 목록 (콤마 구분) | 예: `https://your-frontend.example.com` |
+| `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `MYSQL_ROOT_PASSWORD` | MySQL 8.0 접속 및 컨테이너 설정 | Docker Compose 시 필수 |
+| `GOOGLE_API_KEY` | Gemini API 키 | `x-goog-api-key` 헤더로 전송 |
+| `GOOGLE_PLACES_API_KEY` / `MAPBOX_TOKEN` | 장소 정보 및 지오코딩 보강 API 키 | 선택/권장 |
 
-docker compose up --build -d
-```
-- 로컬 Python 실행 시: `pip install -r requirements.txt` 후 `uvicorn app.main:api --host 0.0.0.0 --port 8000`
-- 운영 환경(`APP_ENV=prod`)에서는 Swagger(`/docs`, `/openapi.json`)가 비활성화됩니다.
-
-### 2. 프론트엔드 (`FE--distribution` 브랜치)
-```bash
-git checkout FE--distribution
-cp .env.example .env
-# .env에 VITE_MAPBOX_TOKEN, VITE_BACKEND_ADDRESS 설정
-
-npm ci
-npm run dev
-```
-- Docker 빌드 시 `nginx.conf`의 `/api/` 업스트림(`http://api:8000`)을 백엔드 컨테이너/서비스 주소에 맞게 연결합니다.
+### 프론트엔드 (`FE--distribution` 브랜치 `.env.example`)
+| 변수명 | 설명 | 비고 |
+| :--- | :--- | :--- |
+| `VITE_MAPBOX_TOKEN` | Mapbox GL JS 공개 토큰 | 도메인 제한 설정 권장 |
+| `VITE_BACKEND_ADDRESS` | 백엔드 API URL | Nginx `/api/` 프록시 사용 시 빈 문자열 가능 |
 
 ---
 
-## 보안 참고 사항
-- `SESSION_SECRET`은 기본 폴백 없이 32자 이상의 무작위 문자열을 필수로 요구하며, 운영 배포 시 HTTPS 종단과 `SESSION_HTTPS_ONLY=true` 설정을 권장합니다.
-- 비밀번호는 `bcrypt`로 해시 저장되며(최소 8자, 최대 72바이트), 모든 변경 요청에는 CSRF 토큰 검증이 적용됩니다.
-- `.env`, SQLite DB(`*.db`), 세션 쿠키 파일(`c.txt`), 가상환경(`.venv/`), 업로드 파일(`static/uploads/`)은 `.gitignore` 및 `.dockerignore`로 제외됩니다.
+## 실행 방법
+
+### 1. 백엔드 (`server-sync`)
+```bash
+git checkout server-sync
+cp .env.example .env
+# .env에 필수 환경변수 입력 후 실행
+docker compose up --build -d
+```
+- 로컬 실행: `pip install -r requirements.txt` 후 `uvicorn app.main:api --host 0.0.0.0 --port 8000`
+
+### 2. 프론트엔드 (`FE--distribution`)
+```bash
+git checkout FE--distribution
+cp .env.example .env
+npm ci
+npm run dev
+```
+- Docker/Nginx 배포 시 `nginx.conf`의 `/api/` 업스트림(`http://api:8000`)을 백엔드 컨테이너/서비스 주소에 맞게 연결합니다.
+
+---
+
+## 보안 강화 내역
+- **자격 증명·로그 보호**: 평문 비밀번호·세션 쿠키 디버그 로그 제거, `SESSION_SECRET` 하드코딩 폴백 제거, `c.txt`·`test.db`·가상환경·업로드 파일 추적 제거 및 히스토리 정리
+- **인증·CSRF·XSS**: 백엔드 비밀번호 최소 8자 정책 강제, `PATCH /api/auth/me` 및 추천 API에 상수시간(`secrets.compare_digest`) CSRF 검증 통일, 프론트 Mapbox 팝업 `.setHTML()` → `.setDOMContent()`/`textContent` 교체(XSS 차단), `re_uri` 리다이렉트 검증
+- **인프라·API**: MySQL `3306` 외부 포트 개방 제거, `Dockerfile` 비루트(`appuser`) 및 `.dockerignore` 추가, Gemini API 키 헤더 전송 전환, `APP_ENV=prod` 시 OpenAPI 문서 및 `debug_prompt` 비활성화
