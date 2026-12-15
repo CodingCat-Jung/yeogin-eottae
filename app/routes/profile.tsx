@@ -115,6 +115,21 @@ export default function ProfilePage() {
         newUrl = preview ? (currentUrl ?? "") : "";
       }
 
+      // 쿠키 세션 인증 시 CSRF 토큰 확보 후 헤더에 포함
+      let csrfToken = "";
+      if (!token) {
+        const readCsrf = () => {
+          const m = document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/);
+          return m ? decodeURIComponent(m[1]) : "";
+        };
+        csrfToken = readCsrf();
+        if (!csrfToken) {
+          const csrfRes = await fetch(`${API_BASE}/api/auth/csrf`, { credentials: "include" }).catch(() => null);
+          const csrfJson = csrfRes ? await csrfRes.json().catch(() => ({})) : {};
+          csrfToken = csrfJson?.csrf || readCsrf();
+        }
+      }
+
       // 프로필에 URL 저장
       const res = await fetch(`${API_BASE}/api/auth/me`, {
         method: "PATCH",
@@ -122,6 +137,7 @@ export default function ProfilePage() {
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
         },
         body: JSON.stringify({ profile_image_url: preview ? newUrl : "" }),
       });
