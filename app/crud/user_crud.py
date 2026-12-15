@@ -9,12 +9,6 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 def create_user(db: Session, user_in: UserSignup):
     password = user_in.password.strip()
 
-    # 🔍 디버그 로그
-    try:
-        print(f"[DEBUG] pw_head={password[:30]!r}, len_bytes={len(password.encode('utf-8'))}")
-    except Exception as e:
-        print(f"[DEBUG] password debug print failed: {e}")
-
     # 🧩 bcrypt 72바이트 제한 검사
     if len(password.encode("utf-8")) > 72:
         raise ValueError("Password too long (>72 bytes)")

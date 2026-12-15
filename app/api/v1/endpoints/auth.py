@@ -33,6 +33,8 @@ router = APIRouter()  # (main.py에서 /api/auth prefix 부여)
 # ─────────────────────────────────────────────────────────
 SESSION_MAX_MIN = int(os.getenv("SESSION_MAX_MIN", "20"))   # 기본 20분
 SLIDING_RENEWAL = True  # True면 매 요청마다 만료시간 갱신(슬라이딩 만료)
+HTTPS_ONLY = os.getenv("SESSION_HTTPS_ONLY", "false").lower() == "true"
+SAMESITE = os.getenv("SESSION_SAMESITE", "lax")
 
 # 아바타 저장 디렉토리 (파일 기반)
 AVATAR_DIR = pathlib.Path("uploads/avatars")
@@ -63,8 +65,6 @@ def require_auth(request: Request):
     user = request.session.get("user")
     exp = request.session.get("exp")
     now = int(time.time())
-    print("[AUTH] cookies keys:", list(request.cookies.keys()))
-    print("[AUTH] session cookie:", request.cookies.get("session"))
 
     if not user or not exp or now >= exp:
         # 만료 또는 세션 없음 → 정리 후 401
@@ -84,18 +84,17 @@ def require_auth(request: Request):
 @router.post("/signup")
 def signup(user: UserSignup, db: Session = Depends(get_db)):
     try:
-        # 디버그
-        pw = getattr(user, "password", "")
-        print(f"[SIGNUP] raw pw type={type(pw)} len_chars={len(str(pw))} len_bytes={len(str(pw).encode('utf-8'))}")
         db_user = user_crud.create_user(db, user)
         return {"status": "success", "user_id": db_user.id}
     except IntegrityError:
         db.rollback()
         raise HTTPException(status_code=400, detail="nickname already exists")
-    except Exception as e:
+    except ValueError as e:
         db.rollback()
-        import traceback; traceback.print_exc()
-        raise HTTPException(status_code=500, detail=f"Unexpected error: {str(e)}")
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=500, detail="Internal server error")
 
 
 # ─────────────────────────────────────────────────────────
@@ -133,8 +132,8 @@ def login(payload: UserLogin, request: Request, response: Response, db: Session 
         key="csrf_token",
         value=csrf,
         httponly=True,
-        secure=False,     # 배포시 True 권장(HTTPS)
-        samesite="lax",   # 다른 도메인일 땐 none + secure 필요
+        secure=HTTPS_ONLY,
+        samesite=SAMESITE,
         path="/",
         max_age=SESSION_MAX_MIN * 60,
     )
@@ -205,9 +204,9 @@ def update_me(
     user = Depends(require_auth),
     x_csrf_token: Optional[str] = Header(default=None, alias="x-csrf-token"),
 ):
-    # CSRF 토큰 검사 (선택)
+    # CSRF 토큰 필수 검증
     sess_csrf = request.session.get("csrf")
-    if x_csrf_token is not None and sess_csrf and x_csrf_token != sess_csrf:
+    if not x_csrf_token or not sess_csrf or not secrets.compare_digest(x_csrf_token, sess_csrf):
         raise HTTPException(status_code=403, detail="Invalid CSRF token")
 
     db_user = db.query(User).filter(User.id == user["id"]).first()
@@ -224,7 +223,10 @@ def update_me(
 
     # 프로필 이미지 URL 변경 (파일 업로드가 아닌 URL 방식일 때만)
     if payload.profile_image_url is not None:
-        db_user.profile_image_url = payload.profile_image_url
+        url_val = payload.profile_image_url.strip()
+        if url_val and not (url_val.startswith("https://") or url_val == "/api/auth/avatar" or url_val.startswith("/static/uploads/")):
+            raise HTTPException(status_code=400, detail="Invalid profile image URL")
+        db_user.profile_image_url = url_val
         request.session["user"]["profile_image_url"] = db_user.profile_image_url  # 세션 동기화
 
     try:
@@ -317,8 +319,8 @@ def get_csrf(request: Request, response: Response):
         key="csrf_token",
         value=csrf,
         httponly=False,   # JS에서 읽도록
-        secure=False,     # HTTPS 환경이면 True 권장
-        samesite="Lax",
+        secure=HTTPS_ONLY,
+        samesite=SAMESITE,
         path="/",
         max_age=SESSION_MAX_MIN * 60,
     )

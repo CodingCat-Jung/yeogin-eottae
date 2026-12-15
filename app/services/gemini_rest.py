@@ -24,9 +24,9 @@ class GeminiRESTError(RuntimeError):
 
 
 def _build_url(model: str) -> str:
-    # model은 "models/xxx" 또는 "xxx" 모두 허용
+    # model은 "models/xxx" 또는 "xxx" 모두 허용 (API 키는 쿼리 대신 헤더로 전달)
     name = model if model.startswith("models/") else f"models/{model}"
-    return f"{GEMINI_API_BASE}/{name}:generateContent?key={GEMINI_API_KEY}"
+    return f"{GEMINI_API_BASE}/{name}:generateContent"
 
 
 def _mk_contents_text(text: str) -> Dict:
@@ -106,9 +106,14 @@ def gemini_generate_content(
         }
 
         try:
-            r = requests.post(url, json=body, timeout=RAG_LLM_TIMEOUT_SEC)
+            r = requests.post(
+                url,
+                headers={"x-goog-api-key": GEMINI_API_KEY},
+                json=body,
+                timeout=RAG_LLM_TIMEOUT_SEC,
+            )
         except requests.RequestException as e:
-            last_err_detail = f"request error: {e}"
+            last_err_detail = f"request error: {type(e).__name__}"
             continue
 
         # 2xx만 성공으로 간주
@@ -128,7 +133,7 @@ def gemini_generate_content(
         try:
             resp_json = r.json()
         except Exception:
-            raise GeminiRESTError(f"JSON 디코드 실패 url={r.url}")
+            raise GeminiRESTError("Gemini 응답 JSON 디코드 실패")
 
         text, fr = _resp_to_text_and_finish_reason(resp_json)
         return text, fr, resp_json, url

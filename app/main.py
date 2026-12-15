@@ -34,7 +34,14 @@ from app.core.logging import setup_logging
 setup_logging()
 
 # 4) FastAPI 인스턴스 (변수명: api)
-api = FastAPI(title="Travia API")
+APP_ENV = os.getenv("APP_ENV", "dev").lower()
+_docs_enabled = APP_ENV != "prod"
+api = FastAPI(
+    title="Yeogin-Eottae API",
+    docs_url="/docs" if _docs_enabled else None,
+    redoc_url="/redoc" if _docs_enabled else None,
+    openapi_url="/openapi.json" if _docs_enabled else None,
+)
 
 # 5) CORS
 front_origins_env = os.getenv("FRONT_ORIGINS", "http://localhost:5173")
@@ -43,12 +50,14 @@ api.add_middleware(
     CORSMiddleware,
     allow_origins=allow_origins,
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token", "Authorization"],
 )
 
 # 6) 세션
-SESSION_SECRET = os.getenv("SESSION_SECRET", "CHANGE_ME_SUPER_SECRET_KEY")
+SESSION_SECRET = os.getenv("SESSION_SECRET", "").strip()
+if not SESSION_SECRET or len(SESSION_SECRET) < 32 or SESSION_SECRET == "CHANGE_ME_SUPER_SECRET_KEY":
+    raise RuntimeError("환경변수 SESSION_SECRET은 32자 이상의 무작위 시크릿으로 설정해야 합니다.")
 SESSION_MAX_MIN = int(os.getenv("SESSION_MAX_MIN", "20"))
 HTTPS_ONLY = os.getenv("SESSION_HTTPS_ONLY", "false").lower() == "true"
 SAMESITE = os.getenv("SESSION_SAMESITE", "lax")  # 'lax' | 'strict' | 'none'

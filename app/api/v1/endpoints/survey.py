@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from typing import Optional, List, Dict, Any
 import json
+import os
+import secrets
 import asyncio
 import logging
 import anyio
@@ -234,7 +236,7 @@ async def survey_and_recommend(
 ):
     # 1️⃣ CSRF 검증
     session_csrf = request.session.get("csrf")
-    if not x_csrf_token or not session_csrf or x_csrf_token != session_csrf:
+    if not x_csrf_token or not session_csrf or not secrets.compare_digest(x_csrf_token, session_csrf):
         raise HTTPException(status_code=403, detail="CSRF token invalid")
 
     survey = survey.model_copy(update={"nickname": user["nickname"]})
@@ -287,9 +289,11 @@ async def survey_and_recommend(
         if not normalized:
             raise HTTPException(status_code=502, detail="empty normalized result")
 
+    except HTTPException:
+        raise
     except Exception as e:
         log.exception("LLM pipeline failed: %s", e)
-        raise HTTPException(status_code=502, detail=f"AI error: {e}")
+        raise HTTPException(status_code=502, detail="AI recommendation error")
 
     # 4️⃣ 일정 후처리 (SSOT=일정)
     duration = prefs_dict.get("duration")
@@ -616,7 +620,7 @@ async def survey_and_recommend(
     )
 
     # 8️⃣ 응답 조립
-    return {
+    resp: Dict[str, Any] = {
         "status": "success",
         "survey_id": saved_survey.id,
         "recommendation_id": saved_rec.id,
@@ -624,5 +628,7 @@ async def survey_and_recommend(
         "speed": sp.value,
         "city_count": city_count,
         "data": final_data if debug else to_save,
-        "debug_prompt": debug_prompt,
     }
+    if debug and os.getenv("APP_ENV", "dev").lower() != "prod":
+        resp["debug_prompt"] = debug_prompt
+    return resp

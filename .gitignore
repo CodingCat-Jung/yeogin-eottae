@@ -1,3 +1,32 @@
-# .gitignore
+# Environment & Secrets
 .env
-.env
+.env.*
+!.env.example
+*.pem
+*.key
+c.txt
+*cookie*
+
+# Python & Virtual Environments
+.venv/
+venv/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+app_backup_pyc/
+
+# Databases, Vector Stores & Runtime Uploads
+*.db
+*.sqlite
+*.sqlite3
+chroma_db/
+static/uploads/
+uploads/
+*.log
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
