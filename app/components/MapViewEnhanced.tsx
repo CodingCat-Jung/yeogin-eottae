@@ -67,9 +67,11 @@ export default function MapViewEnhanced({
         el.addEventListener("mouseleave", () => (el.style.transform = "scale(1.0)"));
         el.addEventListener("click", () => {
           setSelectedIdx(p.idx);
+          const popupEl = document.createElement("strong");
+          popupEl.textContent = `${p.idx}. ${p.name}`;
           new mapboxgl.Popup({ offset: 12 })
             .setLngLat([p.lng, p.lat])
-            .setHTML(`<strong>${p.idx}. ${p.name}</strong>`)
+            .setDOMContent(popupEl)
             .addTo(map);
           map.easeTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 13) });
         });

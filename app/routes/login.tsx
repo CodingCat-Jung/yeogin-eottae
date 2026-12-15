@@ -14,7 +14,14 @@ export default function Login() {
   const navigate = useNavigate();
   const { search } = useLocation();
   const params = new URLSearchParams(search);
-  const returnUrl = decodeURIComponent(params.get("re_uri") || "/month");
+  const rawReturnUrl = params.get("re_uri") || "/month";
+  let decodedReturnUrl = "/month";
+  try {
+    decodedReturnUrl = decodeURIComponent(rawReturnUrl);
+  } catch {
+    decodedReturnUrl = "/month";
+  }
+  const returnUrl = /^\/(?!\/)/.test(decodedReturnUrl) ? decodedReturnUrl : "/month";
   const prefillNickname = params.get("nickname") || "";
 
   const [form, setForm] = useState({ nickname: "", password: "" });

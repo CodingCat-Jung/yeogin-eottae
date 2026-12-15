@@ -1782,9 +1782,11 @@ function MapView({
         });
         inner.addEventListener("click", () => {
           setSelectedIdx(p.idx);
+          const popupEl = document.createElement("strong");
+          popupEl.textContent = `${p.idx}. ${placeLabel(p)}`;
           new mapboxgl.Popup({ offset: 12 })
             .setLngLat([p.lng, p.lat])
-            .setHTML(`<strong>${p.idx}. ${placeLabel(p)}</strong>`)
+            .setDOMContent(popupEl)
             .addTo(map);
           map.easeTo({ center: [p.lng, p.lat], zoom: Math.max(map.getZoom(), 13) });
         });
