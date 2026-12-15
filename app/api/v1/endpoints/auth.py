@@ -224,7 +224,13 @@ def update_me(
     # 프로필 이미지 URL 변경 (파일 업로드가 아닌 URL 방식일 때만)
     if payload.profile_image_url is not None:
         url_val = payload.profile_image_url.strip()
-        if url_val and not (url_val.startswith("https://") or url_val == "/api/auth/avatar" or url_val.startswith("/static/uploads/")):
+        if url_val and not (
+            url_val.startswith("https://")
+            or url_val.startswith("http://localhost:")
+            or url_val.startswith("http://127.0.0.1:")
+            or url_val == "/api/auth/avatar"
+            or url_val.startswith("/static/uploads/")
+        ):
             raise HTTPException(status_code=400, detail="Invalid profile image URL")
         db_user.profile_image_url = url_val
         request.session["user"]["profile_image_url"] = db_user.profile_image_url  # 세션 동기화
